@@ -1,11 +1,11 @@
 import { useState } from "react";
 import Avatar from "./Avatar";
 
-function CreatePost({ profileImage, onCreatePost }) {
+function CreatePost({ profileImage, onCreatePost, sending = false, sendError = "" }) {
   const [content, setContent] = useState("");
   const [error, setError] = useState("");
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const trimmedContent = content.trim();
     if (!trimmedContent) {
@@ -13,8 +13,12 @@ function CreatePost({ profileImage, onCreatePost }) {
       return;
     }
     setError("");
-    onCreatePost(trimmedContent);
-    setContent("");
+    try {
+      await onCreatePost(trimmedContent);
+      setContent("");
+    } catch {
+      // Giữ nội dung để người dùng thử gửi lại.
+    }
   }
 
   return (
@@ -32,13 +36,14 @@ function CreatePost({ profileImage, onCreatePost }) {
           />
         </div>
         {error && <p className="composer-error" role="alert">{error}</p>}
+        {sendError && <p className="composer-error" role="alert">{sendError}</p>}
         <div className="composer-footer">
           <div className="composer-options" aria-label="Tùy chọn bài viết">
             <span><span className="option-photo" aria-hidden="true">▧</span> Ảnh/video</span>
             <span><span className="option-feeling" aria-hidden="true">☺</span> Cảm xúc</span>
           </div>
-          <button type="submit" className="publish-button" disabled={!content.trim()}>
-            Đăng
+          <button type="submit" className="publish-button" disabled={!content.trim() || sending}>
+            {sending ? "Đang gửi..." : "Đăng"}
           </button>
         </div>
       </form>

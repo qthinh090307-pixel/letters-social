@@ -1,0 +1,34 @@
+const API_URL = "https://jsonplaceholder.typicode.com/posts";
+
+export async function getPosts(signal) {
+  const response = await fetch(`${API_URL}?_limit=5`, { signal });
+  if (!response.ok) throw new Error("Không tải được bài viết");
+
+  const data = await response.json();
+  return data.map(item => ({
+    id: `api-${item.id}`,
+    authorId: 1000 + item.userId,
+    author: `Thành viên ${item.userId}`,
+    time: "Vừa tải",
+    topic: "Công nghệ",
+    content: item.body,
+    likes: 0,
+    liked: false,
+    reaction: null,
+    comments: 0,
+  }));
+}
+
+export async function sendPost(post) {
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: post.topic,
+      body: post.content,
+      userId: 1,
+    }),
+  });
+  if (!response.ok) throw new Error("Gửi bài viết thất bại");
+  return response.json();
+}

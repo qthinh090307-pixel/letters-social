@@ -11,6 +11,7 @@ import ProfilePage from "./components/ProfilePage";
 import { initialPosts } from "./data/posts";
 import { fallbackAvatar } from "./data/avatars";
 import { CURRENT_USER_ID, profiles } from "./data/profiles";
+import { getPosts, sendPost } from "./services/postService";
 
 function App() {
   const [posts, setPosts] = useState(initialPosts);
@@ -23,6 +24,10 @@ function App() {
   const [showForm, setShowForm] = useState(false);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
   const [likedOnly, setLikedOnly] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
   const selectedProfile = profiles.find(profile => profile.id === selectedProfileId) ?? null;
   const selectedProfileName = selectedProfile?.name;
 
@@ -56,25 +61,55 @@ function App() {
     setProfileImage(URL.createObjectURL(file));
   }
 
-  function handleCreatePost(content) {
-    const time = new Intl.DateTimeFormat("vi-VN", {
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date());
-    setPosts(prev => [
-      {
-        id: Math.max(0, ...prev.map(post => post.id)) + 1,
-        authorId: CURRENT_USER_ID,
-        author: "Nguyễn Minh Anh",
-        time,
-        content,
-        likes: 0,
-        liked: false,
-        reaction: null,
-        topic: "Chia sẻ",
-      },
-      ...prev,
-    ]);
+  async function handleCreatePost(content) {
+    try {
+      setSending(true);
+      setSendError("");
+      await sendPost({ topic: "Chia sẻ", content });
+
+      const time = new Intl.DateTimeFormat("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date());
+      setPosts(prev => [
+        {
+          id: `local-${Date.now()}`,
+          authorId: CURRENT_USER_ID,
+          author: "Nguyễn Minh Anh",
+          time,
+          content,
+          likes: 0,
+          liked: false,
+          reaction: null,
+          topic: "Chia sẻ",
+          comments: 0,
+        },
+        ...prev,
+      ]);
+      setShowForm(false);
+    } catch (err) {
+      setSendError(err.message);
+      throw err;
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function reloadApiPosts() {
+    const controller = new AbortController();
+    try {
+      setLoading(true);
+      setError("");
+      const apiPosts = await getPosts(controller.signal);
+      setPosts(current => [
+        ...current.filter(post => !String(post.id).startsWith("api-")),
+        ...apiPosts,
+      ]);
+    } catch (err) {
+      if (err.name !== "AbortError") setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }
 
   function handleSelectProfile(profileId) {
@@ -95,11 +130,36 @@ function App() {
     && (!likedOnly || post.liked)
   );
   const hasActiveFilters = selectedTopic !== "Tất cả" || likedOnly;
+  const apiPostCount = posts.filter(post => String(post.id).startsWith("api-")).length;
+  const localPostCount = posts.filter(post => String(post.id).startsWith("local-")).length;
 
   useEffect(() => {
     if (!profileImage) return undefined;
     return () => URL.revokeObjectURL(profileImage);
   }, [profileImage]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadPosts() {
+      try {
+        setLoading(true);
+        setError("");
+        const apiPosts = await getPosts(controller.signal);
+        setPosts(current => [
+          ...current.filter(post => !String(post.id).startsWith("api-")),
+          ...apiPosts,
+        ]);
+      } catch (err) {
+        if (err.name !== "AbortError") setError(err.message);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    loadPosts();
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     document.title = selectedProfileName
@@ -157,6 +217,8 @@ function App() {
                 <CreatePost
                   profileImage={profileImage || fallbackAvatar}
                   onCreatePost={handleCreatePost}
+                  sending={sending}
+                  sendError={sendError}
                 />
               )}
               <div className="feed-controls" aria-label="Bộ lọc bảng tin">
@@ -196,7 +258,22 @@ function App() {
                 <span className="feed-count">
                   Đang hiển thị {visiblePosts.length}/{posts.length} bài viết
                 </span>
+                <button
+                  type="button"
+                  className="clear-filters"
+                  onClick={reloadApiPosts}
+                  disabled={loading}
+                >
+                  {loading ? "Đang tải..." : "Tải lại từ API"}
+                </button>
+                {(apiPostCount > 0 || localPostCount > 0) && (
+                  <span className="feed-count">
+                    API: {apiPostCount} · Cục bộ: {localPostCount}
+                  </span>
+                )}
               </div>
+              {loading && <p className="composer-error" role="status">Đang tải bài viết từ API...</p>}
+              {error && <p className="composer-error" role="alert">{error}. Đang dùng dữ liệu mẫu.</p>}
               <NewsFeed
                 posts={visiblePosts}
                 onLike={handleLike}

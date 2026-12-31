@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Avatar from "./Avatar";
 
-function CreatePost({ profileImage, onCreatePost, sending = false, sendError = "" }) {
+function CreatePost({ profileImage, onCreatePost, sending = false, sendError = "", location = null }) {
   const [content, setContent] = useState("");
   const [error, setError] = useState("");
 
@@ -14,7 +14,7 @@ function CreatePost({ profileImage, onCreatePost, sending = false, sendError = "
     }
     setError("");
     try {
-      await onCreatePost(trimmedContent);
+      await onCreatePost(trimmedContent, location);
       setContent("");
     } catch {
       // Giữ nội dung để người dùng thử gửi lại.
@@ -37,6 +37,11 @@ function CreatePost({ profileImage, onCreatePost, sending = false, sendError = "
         </div>
         {error && <p className="composer-error" role="alert">{error}</p>}
         {sendError && <p className="composer-error" role="alert">{sendError}</p>}
+        {location && (
+          <p className="post-location-note">
+            Có vị trí đính kèm: {location.lat.toFixed(5)}, {location.lng.toFixed(5)}
+          </p>
+        )}
         <div className="composer-footer">
           <div className="composer-options" aria-label="Tùy chọn bài viết">
             <span><span className="option-photo" aria-hidden="true">▧</span> Ảnh/video</span>

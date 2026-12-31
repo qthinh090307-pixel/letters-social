@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Header from "./components/Header";
 import HomeSidebar from "./components/HomeSidebar";
 import CreatePost from "./components/CreatePost";
@@ -7,7 +8,12 @@ import NewsFeed from "./components/NewsFeed";
 import FriendSuggestions from "./components/FriendSuggestions";
 import MessagesPanel from "./components/MessagesPanel";
 import Footer from "./components/Footer";
+import Navigation from "./components/Navigation";
+import MapView from "./components/MapView";
 import ProfilePage from "./components/ProfilePage";
+import CreatePostPage from "./pages/CreatePostPage";
+import MapPage from "./pages/MapPage";
+import AboutPage from "./pages/AboutPage";
 import { initialPosts } from "./data/posts";
 import { fallbackAvatar } from "./data/avatars";
 import { CURRENT_USER_ID, profiles } from "./data/profiles";
@@ -20,15 +26,20 @@ function App() {
   const [profileImage, setProfileImage] = useState("");
   const [imageError, setImageError] = useState("");
   const [messagesOpen, setMessagesOpen] = useState(false);
-  const [selectedProfileId, setSelectedProfileId] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState(null);
+  const [postLocation, setPostLocation] = useState(null);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
   const [likedOnly, setLikedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
-  const selectedProfile = profiles.find(profile => profile.id === selectedProfileId) ?? null;
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { pathname } = location;
+  const selectedProfile = profiles.find(profile => profile.id === location.state?.profileId) ?? null;
   const selectedProfileName = selectedProfile?.name;
 
   function handleLike(id, reaction = "like") {
@@ -61,7 +72,7 @@ function App() {
     setProfileImage(URL.createObjectURL(file));
   }
 
-  async function handleCreatePost(content) {
+  async function handleCreatePost(content, location) {
     try {
       setSending(true);
       setSendError("");
@@ -83,10 +94,15 @@ function App() {
           reaction: null,
           topic: "Chia sẻ",
           comments: 0,
+          ...(location ? { location } : {}),
         },
         ...prev,
       ]);
+      setPostLocation(null);
       setShowForm(false);
+      setSelectedTopic("Tất cả");
+      setLikedOnly(false);
+      navigate("/");
     } catch (err) {
       setSendError(err.message);
       throw err;
@@ -113,9 +129,14 @@ function App() {
   }
 
   function handleSelectProfile(profileId) {
-    setSelectedProfileId(profileId);
     setSearchTerm("");
+    navigate("/profile", { state: { profileId } });
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleChooseLocation(location) {
+    setSelectedLocation(location);
+    setPostLocation(location);
   }
 
   const normalizedSearch = normalizeSearch(searchTerm.trim());
@@ -162,10 +183,10 @@ function App() {
   }, []);
 
   useEffect(() => {
-    document.title = selectedProfileName
-      ? `${selectedProfileName} | Letters Social`
+    document.title = pathname === "/profile"
+      ? `${selectedProfileName || "Nguyễn Minh Anh"} | Letters Social`
       : `Nguyễn Minh Anh | Letters Social - ${posts.length} bài viết`;
-  }, [posts.length, selectedProfileName]);
+  }, [pathname, posts.length, selectedProfileName]);
 
   return (
     <div className={`app-shell${darkMode ? " dark-mode" : ""}`}>
@@ -181,44 +202,75 @@ function App() {
         messagesOpen={messagesOpen}
         onToggleMessages={() => setMessagesOpen(prev => !prev)}
       />
+      <Navigation />
       <MessagesPanel
         open={messagesOpen}
         onClose={() => setMessagesOpen(false)}
       />
       {imageError && <p className="upload-error" role="alert">{imageError}</p>}
-      <main className="home-layout" id="top">
-        <aside className="left-sidebar">
-          <HomeSidebar
-            profileImage={profileImage || fallbackAvatar}
-            onImageChange={handleImageChange}
-          />
-        </aside>
-        <section className="feed-column" aria-label={selectedProfile ? `Trang cá nhân của ${selectedProfile.name}` : "Bảng tin"}>
-          {selectedProfile ? (
-            <ProfilePage
-              profile={selectedProfile}
-              posts={posts.filter(post => post.authorId === selectedProfile.id)}
-              onBack={() => setSelectedProfileId(null)}
-              onLike={handleLike}
-              profileImage={profileImage || fallbackAvatar}
-              onSelectProfile={handleSelectProfile}
-            />
-          ) : (
-            <>
+      <Routes>
+        <Route path="/" element={
+          <main className="home-layout" id="top">
+            <aside className="left-sidebar">
+              <HomeSidebar
+                profileImage={profileImage || fallbackAvatar}
+                onImageChange={handleImageChange}
+              />
+            </aside>
+            <section className="feed-column" aria-label="Bảng tin">
               <StoriesBar profileImage={profileImage || fallbackAvatar} />
-              <button
-                type="button"
-                className="composer-toggle"
-                onClick={() => setShowForm(value => !value)}
-              >
-                {showForm ? "Đóng biểu mẫu" : "Tạo bài viết"}
-              </button>
+              <div className="feed-toolbar">
+                <button
+                  type="button"
+                  className="composer-toggle"
+                  onClick={() => setShowForm(value => !value)}
+                >
+                  {showForm ? "Đóng biểu mẫu" : "Tạo bài viết"}
+                </button>
+                <button
+                  type="button"
+                  className="composer-toggle map-toggle"
+                  onClick={() => setShowMap(value => !value)}
+                  aria-expanded={showMap}
+                >
+                  {showMap ? "Ẩn bản đồ" : "Hiện bản đồ"}
+                </button>
+              </div>
+              {showMap && (
+                <section className="map-panel" aria-labelledby="map-heading">
+                  <h2 id="map-heading">Bản đồ cộng đồng Letters Social Mini</h2>
+                  <MapView
+                    onLocationChange={setSelectedLocation}
+                    initialLocation={selectedLocation}
+                  />
+                  {selectedLocation ? (
+                    <div className="map-selection">
+                      <p>
+                        Đã chọn: {selectedLocation.lat.toFixed(5)}, {selectedLocation.lng.toFixed(5)}
+                      </p>
+                      <button
+                        type="button"
+                        className="clear-filters"
+                        onClick={() => {
+                          setPostLocation(selectedLocation);
+                          setShowForm(true);
+                        }}
+                      >
+                        Sử dụng vị trí này cho bài đăng
+                      </button>
+                    </div>
+                  ) : import.meta.env.VITE_GOONG_API_KEY ? (
+                    <p>Nhấn vào bản đồ hoặc tìm địa điểm để chọn vị trí.</p>
+                  ) : null}
+                </section>
+              )}
               {showForm && (
                 <CreatePost
                   profileImage={profileImage || fallbackAvatar}
                   onCreatePost={handleCreatePost}
                   sending={sending}
                   sendError={sendError}
+                  location={postLocation}
                 />
               )}
               <div className="feed-controls" aria-label="Bộ lọc bảng tin">
@@ -281,13 +333,49 @@ function App() {
                 profileImage={profileImage || fallbackAvatar}
                 onSelectProfile={handleSelectProfile}
               />
-            </>
-          )}
-        </section>
-        <aside className="right-sidebar">
-          <FriendSuggestions onSelectProfile={handleSelectProfile} />
-        </aside>
-      </main>
+            </section>
+            <aside className="right-sidebar">
+              <FriendSuggestions onSelectProfile={handleSelectProfile} />
+            </aside>
+          </main>
+        } />
+        <Route path="/create" element={
+          <CreatePostPage
+            profileImage={profileImage || fallbackAvatar}
+            onCreatePost={handleCreatePost}
+            sending={sending}
+            sendError={sendError}
+            location={postLocation}
+          />
+        } />
+        <Route path="/map" element={
+          <MapPage
+            initialLocation={selectedLocation}
+            onChooseLocation={handleChooseLocation}
+          />
+        } />
+        <Route path="/profile" element={
+          <main className="route-page feed-column">
+            <ProfilePage
+              profile={selectedProfile || profiles.find(profile => profile.id === CURRENT_USER_ID)}
+              posts={posts.filter(post => post.authorId === (selectedProfile?.id ?? CURRENT_USER_ID))}
+              onBack={() => {
+                navigate("/");
+              }}
+              onLike={handleLike}
+              profileImage={profileImage || fallbackAvatar}
+              onSelectProfile={handleSelectProfile}
+            />
+          </main>
+        } />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="*" element={
+          <main className="route-page card info-page">
+            <h1>Không tìm thấy trang</h1>
+            <p>Địa chỉ bạn vừa mở không tồn tại.</p>
+          </main>
+        } />
+      </Routes>
       <Footer />
     </div>
   );

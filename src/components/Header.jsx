@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import Avatar from "./Avatar";
 import { getAvatarForName } from "../data/avatars";
 import { CURRENT_USER_ID } from "../data/profiles";
@@ -21,9 +22,9 @@ function Header({
   return (
     <header className="fb-topbar">
       <div className="fb-brand-tools">
-        <a className="fb-brand" href="#top" aria-label="Letters Social - Trang chủ">
+        <Link className="fb-brand" to="/" aria-label="Letters Social - Trang chủ">
           <span>L</span>
-        </a>
+        </Link>
         <div
           className="fb-search-container"
           onBlur={event => {
@@ -88,20 +89,6 @@ function Header({
           )}
         </div>
       </div>
-      <nav className="fb-main-nav" aria-label="Điều hướng chính">
-        <a className="fb-nav-link active" href="#top" aria-label="Trang chủ">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" /></svg>
-        </a>
-        <a className="fb-nav-link" href="#friends" aria-label="Bạn bè">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5" /></svg>
-        </a>
-        <a className="fb-nav-link" href="#create-post" aria-label="Tạo bài viết">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 8v8M8 12h8" /></svg>
-        </a>
-        <a className="fb-nav-link" href="#news-feed" aria-label="Thông báo">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
-        </a>
-      </nav>
       <div className="fb-account-tools">
         <button
           className={`messages-toggle${messagesOpen ? " is-active" : ""}`}

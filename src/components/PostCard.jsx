@@ -60,6 +60,7 @@ function PostCard({ post, onLike, index, profileImage, onSelectProfile }) {
           ? post.content
           : `${post.content.slice(0, 120)}...`}
       </p>
+      {post.location && <p className="post-location-note">Có vị trí đính kèm</p>}
       {isLongPost && (
         <button
           type="button"
